@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🌍 Currency Converter</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #6a11cb, #2575fc);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 10px;
+    }
+
+    .converter {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+      width: 100%;
+      max-width: 420px;
+      color: white;
+      text-align: center;
+      animation: fadeIn 1.5s ease;
+    }
+
+    .converter h1 {
+      font-size: 1.5rem;
+      margin-bottom: 15px;
+    }
+
+    input[type="number"], .search-box {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 10px;
+      border: none;
+      font-size: 16px;
+      outline: none;
+      box-sizing: border-box;
+    }
+
+    .dropdown {
+      position: relative;
+      margin: 10px 0;
+    }
+
+    .dropdown-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      font-size: 16px;
+      background: #ffffff22;
+      color: white;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .dropdown-content {
+      display: none;
+      position: absolute;
+      background: #222;
+      width: 100%;
+      max-height: 240px;
+      overflow-y: auto;
+      border-radius: 10px;
+      z-index: 10;
+      margin-top: 5px;
+    }
+
+    .dropdown-content div {
+      padding: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      transition: 0.2s;
+      font-size: 14px;
+    }
+
+    .dropdown-content div:hover {
+      background: #444;
+    }
+
+    .flag {
+      width: 22px;
+      margin-right: 8px;
+      border-radius: 4px;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    button {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #ff4b2b;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    button:hover {
+      background: #ff416c;
+      transform: scale(1.05);
+      box-shadow: 0 0 15px #ff416c;
+    }
+
+    .result {
+      margin-top: 20px;
+      font-size: 1.2rem;
+      font-weight: bold;
+      animation: pop 0.6s ease;
+      word-wrap: break-word;
+    }
+
+    @keyframes fadeIn {
+      from {opacity: 0; transform: translateY(-20px);}
+      to {opacity: 1; transform: translateY(0);}
+    }
+
+    @keyframes pop {
+      0% {transform: scale(0.8);}
+      100% {transform: scale(1);}
+    }
+
+    @media (max-width: 480px) {
+      .converter {
+        padding: 15px;
+      }
+      .converter h1 {
+        font-size: 1.2rem;
+      }
+      button, .dropdown-btn {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="converter">
+    <h1>🌍 Currency Converter</h1>
+
+    <input type="number" id="amount" placeholder="Enter amount" value="1">
+
+    <!-- From Dropdown -->
+    <div class="dropdown" id="fromDropdown">
+      <button class="dropdown-btn" id="fromBtn">Select Currency</button>
+      <div class="dropdown-content">
+        <input type="text" class="search-box" placeholder="Search (e.g. Rwanda, USD...)" onkeyup="filterOptions(this)">
+        <div id="fromOptions"></div>
+      </div>
+    </div>
+
+    <!-- To Dropdown -->
+    <div class="dropdown" id="toDropdown">
+      <button class="dropdown-btn" id="toBtn">Select Currency</button>
+      <div class="dropdown-content">
+        <input type="text" class="search-box" placeholder="Search (e.g. Rwanda, USD...)" onkeyup="filterOptions(this)">
+        <div id="toOptions"></div>
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button onclick="convert()">Convert</button>
+      <button onclick="swapCurrencies()">🔄 Swap</button>
+    </div>
+
+    <div class="result" id="result">—</div>
+  </div>
+
+  <script>
+    let fromCurrency = "USD";
+    let toCurrency = "RWF";
+    let allCurrencies = {};
+
+    // Basic currency → country mapping
+    const currencyNames = {
+      "USD": "United States Dollar",
+      "EUR": "Euro (European Union)",
+      "GBP": "British Pound",
+      "JPY": "Japanese Yen",
+      "RWF": "Rwandan Franc",
+      "KES": "Kenyan Shilling",
+      "NGN": "Nigerian Naira",
+      "INR": "Indian Rupee",
+      "CAD": "Canadian Dollar",
+      "AUD": "Australian Dollar",
+      "ZAR": "South African Rand",
+      "CNY": "Chinese Yuan",
+      "BRL": "Brazilian Real",
+      "CHF": "Swiss Franc"
+      // (You can expand this dictionary as needed)
+    };
+
+    // Load available currencies
+    async function loadCurrencies() {
+      try {
+        const res = await fetch("https://open.er-api.com/v6/latest/USD");
+        const data = await res.json();
+        allCurrencies = Object.keys(data.rates);
+
+        populateDropdown("fromDropdown", "fromBtn", "fromOptions", "USD");
+        populateDropdown("toDropdown", "toBtn", "toOptions", "RWF");
+      } catch (e) {
+        document.getElementById("result").textContent = "⚠ Error loading currencies";
+      }
+    }
+
+    function populateDropdown(id, btnId, optionsId, defaultCode) {
+      const container = document.getElementById(optionsId);
+      container.innerHTML = "";
+      allCurrencies.forEach(code => {
+        const div = document.createElement("div");
+        let flagCode = code.substring(0,2).toLowerCase();
+        let label = currencyNames[code] ? currencyNames[code] : code;
+        div.innerHTML = `<img class='flag' src="https://flagcdn.com/24x18/${flagCode}.png" onerror="this.style.display='none'"> ${label} (${code})`;
+        div.onclick = () => {
+          document.getElementById(btnId).innerHTML =
+            `<img class='flag' src="https://flagcdn.com/24x18/${flagCode}.png" onerror="this.style.display='none'"> ${code}`;
+          if (btnId === "fromBtn") fromCurrency = code;
+          if (btnId === "toBtn") toCurrency = code;
+          document.querySelector(`#${id} .dropdown-content`).style.display = "none";
+        };
+        container.appendChild(div);
+      });
+
+      // set default
+      document.getElementById(btnId).innerHTML = `${defaultCode}`;
+    }
+
+    // Dropdown toggle
+    document.querySelectorAll(".dropdown-btn").forEach(btn => {
+      btn.addEventListener("click", function() {
+        const content = this.nextElementSibling;
+        content.style.display = content.style.display === "block" ? "none" : "block";
+      });
+    });
+
+    // Close if click outside
+    window.onclick = function(e) {
+      if (!e.target.matches('.dropdown-btn') && !e.target.matches('.search-box')) {
+        document.querySelectorAll('.dropdown-content').forEach(c => c.style.display = "none");
+      }
+    };
+
+    // Search filter
+    function filterOptions(input) {
+      const filter = input.value.toLowerCase();
+      const divs = input.nextElementSibling.querySelectorAll("div");
+      divs.forEach(d => {
+        d.style.display = d.textContent.toLowerCase().includes(filter) ? "" : "none";
+      });
+    }
+
+    // Swap
+    function swapCurrencies() {
+      let temp = fromCurrency;
+      fromCurrency = toCurrency;
+      toCurrency = temp;
+      document.getElementById("fromBtn").innerHTML = fromCurrency;
+      document.getElementById("toBtn").innerHTML = toCurrency;
+    }
+
+    // Convert
+    async function convert() {
+      const amount = document.getElementById("amount").value;
+      if (!amount) return;
+      document.getElementById("result").textContent = "⏳ Converting...";
+
+      try {
+        const res = await fetch(`https://open.er-api.com/v6/latest/${fromCurrency}`);
+        const data = await res.json();
+        if (data.rates && data.rates[toCurrency]) {
+          const rate = data.rates[toCurrency];
+          const converted = (amount * rate).toLocaleString();
+          document.getElementById("result").textContent =
+            `${amount} ${fromCurrency} = ${converted} ${toCurrency}`;
+        } else {
+          document.getElementById("result").textContent = "⚠ Rate not found";
+        }
+      } catch {
+        document.getElementById("result").textContent = "⚠ Connection error";
+      }
+    }
+
+    loadCurrencies();
+  </script>
+</body>
+</html>
